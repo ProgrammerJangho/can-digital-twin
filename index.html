@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAN Digital Twin Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-card: #111827;
+            --bg-card-hover: #1a2332;
+            --border: #1e2a3a;
+            --text-primary: #e8ecf1;
+            --text-secondary: #7a8a9e;
+            --text-dim: #4a5568;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-orange: #f97316;
+            --accent-purple: #8b5cf6;
+            --glow-blue: rgba(59, 130, 246, 0.15);
+            --glow-green: rgba(16, 185, 129, 0.15);
+            --glow-red: rgba(239, 68, 68, 0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 28px;
+            border-bottom: 1px solid var(--border);
+            background: linear-gradient(180deg, rgba(17, 24, 39, 0.9), transparent);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: -0.5px;
+        }
+
+        .header-title {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+
+        .header-subtitle {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .status-group {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-dot.disconnected {
+            background: var(--accent-red);
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+        }
+
+        .btn-reset {
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-reset:hover {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            background: var(--glow-blue);
+        }
+
+        /* ── Phase Banner ── */
+        .phase-banner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            padding: 10px 28px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        .phase-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-dim);
+            transition: color 0.3s;
+        }
+
+        .phase-item.active {
+            color: var(--accent-cyan);
+        }
+
+        .phase-icon {
+            font-size: 14px;
+        }
+
+        /* ── Main Grid ── */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: auto auto auto;
+            gap: 12px;
+            padding: 16px 28px 28px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* ── Cards ── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: transparent;
+            transition: background 0.3s;
+        }
+
+        .card:hover {
+            border-color: #2a3a4e;
+            background: var(--bg-card-hover);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .card-label {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .card-unit {
+            font-size: 10px;
+            color: var(--text-dim);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .card-value {
+            font-size: 42px;
+            font-weight: 700;
+            letter-spacing: -2px;
+            font-family: 'JetBrains Mono', monospace;
+            line-height: 1;
+            margin-bottom: 10px;
+            transition: color 0.3s;
+        }
+
+        .card-bar-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .card-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.15s ease-out;
+            min-width: 0;
+        }
+
+        /* ── 속도 카드 (큰 카드) ── */
+        .card-speed {
+            grid-column: 1 / 2;
+            grid-row: 1 / 3;
+        }
+
+        .card-speed .card-value {
+            font-size: 72px;
+            letter-spacing: -4px;
+        }
+
+        .card-speed::before { background: var(--accent-blue); }
+
+        .speed-sub {
+            display: flex;
+            gap: 24px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        .speed-sub-item {
+            flex: 1;
+        }
+
+        .speed-sub-label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .speed-sub-value {
+            font-size: 18px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── RPM 카드 ── */
+        .card-rpm::before { background: var(--accent-orange); }
+
+        /* ── 엔진 온도 카드 ── */
+        .card-temp::before { background: var(--accent-yellow); }
+
+        /* ── 배터리 카드 (넓은 카드) ── */
+        .card-battery {
+            grid-column: 2 / 4;
+        }
+
+        .card-battery::before { background: var(--accent-green); }
+
+        .battery-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .battery-metric .metric-value {
+            font-size: 32px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: -1.5px;
+        }
+
+        .battery-metric .metric-label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+        }
+
+        /* ── 브레이크 카드 ── */
+        .card-brake::before { background: var(--accent-red); }
+
+        .abs-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            margin-top: 8px;
+        }
+
+        .abs-off {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-dim);
+        }
+
+        .abs-on {
+            background: var(--glow-red);
+            color: var(--accent-red);
+            animation: absFlash 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes absFlash {
+            from { opacity: 0.7; }
+            to { opacity: 1; }
+        }
+
+        /* ── 조향 카드 ── */
+        .card-steering::before { background: var(--accent-purple); }
+
+        .steering-visual {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 8px 0;
+        }
+
+        .steering-wheel {
+            width: 60px;
+            height: 60px;
+            border: 3px solid var(--accent-purple);
+            border-radius: 50%;
+            position: relative;
+            transition: transform 0.15s ease-out;
+        }
+
+        .steering-wheel::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background: var(--accent-purple);
+            border-radius: 50%;
+        }
+
+        .steering-wheel::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--accent-purple);
+            transform: translateY(-50%);
+        }
+
+        /* ── 기어 카드 ── */
+        .card-gear::before { background: var(--accent-cyan); }
+
+        .gear-display {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .gear-slot {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-dim);
+            transition: all 0.2s;
+        }
+
+        .gear-slot.active {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.1);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.15);
+        }
+
+        /* ── CAN 로그 ── */
+        .card-log {
+            grid-column: 1 / 4;
+        }
+
+        .card-log::before { background: var(--text-dim); }
+
+        .log-container {
+            height: 140px;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+
+        .log-line {
+            display: flex;
+            gap: 12px;
+            padding: 1px 0;
+        }
+
+        .log-time {
+            color: var(--text-dim);
+            min-width: 70px;
+        }
+
+        .log-id {
+            color: var(--accent-cyan);
+            min-width: 50px;
+        }
+
+        .log-data {
+            color: var(--text-secondary);
+        }
+
+        /* ── Chart Area ── */
+        .card-chart {
+            grid-column: 1 / 4;
+        }
+
+        .card-chart::before { background: var(--accent-blue); }
+
+        .chart-canvas-container {
+            position: relative;
+            height: 160px;
+            margin-top: 8px;
+        }
+
+        .chart-canvas-container canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .chart-legend {
+            display: flex;
+            gap: 16px;
+            margin-top: 10px;
+        }
+
+        .chart-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .chart-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .dashboard {
+                grid-template-columns: 1fr 1fr;
+                padding: 12px 16px;
+            }
+            .card-speed { grid-column: 1 / 3; grid-row: auto; }
+            .card-battery { grid-column: 1 / 3; }
+            .card-log { grid-column: 1 / 3; }
+            .card-chart { grid-column: 1 / 3; }
+            .card-speed .card-value { font-size: 56px; }
+        }
+
+        @media (max-width: 600px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            .card-speed, .card-battery, .card-log, .card-chart {
+                grid-column: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">DT</div>
+            <div>
+                <div class="header-title">CAN Digital Twin</div>
+                <div class="header-subtitle">Vehicle Signal Dashboard v1.0</div>
+            </div>
+        </div>
+        <div class="status-group">
+            <div class="status-badge">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Connecting...</span>
+            </div>
+            <div class="status-badge" id="tickCounter">T+0.0s</div>
+            <button class="btn-reset" id="btnReset">RESET</button>
+        </div>
+    </header>
+
+    <!-- Phase Banner -->
+    <div class="phase-banner">
+        <div class="phase-item" data-phase="idle"><span class="phase-icon">◆</span> IDLE</div>
+        <div class="phase-item" data-phase="accel"><span class="phase-icon">▶</span> ACCEL</div>
+        <div class="phase-item" data-phase="cruise"><span class="phase-icon">●</span> CRUISE</div>
+        <div class="phase-item" data-phase="decel"><span class="phase-icon">◀</span> DECEL</div>
+        <div class="phase-item" data-phase="braking"><span class="phase-icon">■</span> BRAKE</div>
+        <div class="phase-item" data-phase="stopped"><span class="phase-icon">□</span> STOP</div>
+    </div>
+
+    <!-- Dashboard Grid -->
+    <div class="dashboard">
+
+        <!-- 속도 (큰 카드) -->
+        <div class="card card-speed">
+            <div class="card-header">
+                <span class="card-label">Vehicle Speed</span>
+                <span class="card-unit">0x200 · VehicleSpeed</span>
+            </div>
+            <div class="card-value" id="vSpeed" style="color: var(--accent-blue);">0.0</div>
+            <div style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">km/h</div>
+            <div class="card-bar-track">
+                <div class="card-bar-fill" id="vSpeedBar" style="background:var(--accent-blue); width:0%;"></div>
+            </div>
+            <div class="speed-sub">
+                <div class="speed-sub-item">
+                    <div class="speed-sub-label">Odometer</div>
+                    <div class="speed-sub-value" id="vOdometer">15230.5 km</div>
+                </div>
+                <div class="speed-sub-item">
+                    <div class="speed-sub-label">Throttle</div>
+                    <div class="speed-sub-value" id="vThrottle">0.0%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RPM -->
+        <div class="card card-rpm">
+            <div class="card-header">
+                <span class="card-label">Engine RPM</span>
+                <span class="card-unit">0x100</span>
+            </div>
+            <div class="card-value" id="vRpm" style="color: var(--accent-orange);">800</div>
+            <div class="card-bar-track">
+                <div class="card-bar-fill" id="vRpmBar" style="background:var(--accent-orange); width:10%;"></div>
+            </div>
+        </div>
+
+        <!-- 엔진 온도 -->
+        <div class="card card-temp">
+            <div class="card-header">
+                <span class="card-label">Engine Temp</span>
+                <span class="card-unit">0x100 · °C</span>
+            </div>
+            <div class="card-value" id="vEngTemp" style="color: var(--accent-yellow);">25.0</div>
+            <div class="card-bar-track">
+                <div class="card-bar-fill" id="vEngTempBar" style="background:var(--accent-yellow); width:16%;"></div>
+            </div>
+        </div>
+
+        <!-- 배터리 (넓은 카드) -->
+        <div class="card card-battery">
+            <div class="card-header">
+                <span class="card-label">Battery Status</span>
+                <span class="card-unit">0x300 · BatteryStatus</span>
+            </div>
+            <div class="battery-grid">
+                <div class="battery-metric">
+                    <div class="metric-value" id="vSoc" style="color: var(--accent-green);">85.0<span style="font-size:16px;">%</span></div>
+                    <div class="metric-label">State of Charge</div>
+                    <div class="card-bar-track" style="margin-top:8px;">
+                        <div class="card-bar-fill" id="vSocBar" style="background:var(--accent-green); width:85%;"></div>
+                    </div>
+                </div>
+                <div class="battery-metric">
+                    <div class="metric-value" id="vBatVolt" style="color: var(--accent-cyan);">380.0<span style="font-size:16px;">V</span></div>
+                    <div class="metric-label">Voltage</div>
+                </div>
+                <div class="battery-metric">
+                    <div class="metric-value" id="vBatTemp" style="color: var(--accent-yellow);">25.0<span style="font-size:16px;">°C</span></div>
+                    <div class="metric-label">Temperature</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 브레이크 -->
+        <div class="card card-brake">
+            <div class="card-header">
+                <span class="card-label">Brake</span>
+                <span class="card-unit">0x400 · bar</span>
+            </div>
+            <div class="card-value" id="vBrake" style="color: var(--accent-red);">0.0</div>
+            <div class="card-bar-track">
+                <div class="card-bar-fill" id="vBrakeBar" style="background:var(--accent-red); width:0%;"></div>
+            </div>
+            <div class="abs-indicator abs-off" id="absIndicator">ABS OFF</div>
+        </div>
+
+        <!-- 조향 -->
+        <div class="card card-steering">
+            <div class="card-header">
+                <span class="card-label">Steering</span>
+                <span class="card-unit">0x500 · deg</span>
+            </div>
+            <div class="steering-visual">
+                <div class="steering-wheel" id="steeringWheel"></div>
+            </div>
+            <div style="text-align:center; font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:600; color:var(--accent-purple);" id="vSteering">0.0°</div>
+        </div>
+
+        <!-- 기어 -->
+        <div class="card card-gear">
+            <div class="card-header">
+                <span class="card-label">Gear Position</span>
+                <span class="card-unit">0x600</span>
+            </div>
+            <div class="gear-display" id="gearDisplay">
+                <div class="gear-slot" data-gear="0">P</div>
+                <div class="gear-slot" data-gear="1">R</div>
+                <div class="gear-slot" data-gear="2">N</div>
+                <div class="gear-slot" data-gear="3">D</div>
+            </div>
+        </div>
+
+        <!-- 시계열 차트 -->
+        <div class="card card-chart">
+            <div class="card-header">
+                <span class="card-label">Signal History (last 30s)</span>
+                <span class="card-unit">Speed · RPM · SOC</span>
+            </div>
+            <div class="chart-canvas-container">
+                <canvas id="chartCanvas"></canvas>
+            </div>
+            <div class="chart-legend">
+                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--accent-blue);"></div>Speed (km/h)</div>
+                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--accent-orange);"></div>RPM (÷10)</div>
+                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--accent-green);"></div>SOC (%)</div>
+            </div>
+        </div>
+
+        <!-- CAN 로그 -->
+        <div class="card card-log">
+            <div class="card-header">
+                <span class="card-label">CAN Bus Log</span>
+                <span class="card-unit">Real-time message stream</span>
+            </div>
+            <div class="log-container" id="logContainer"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // ── WebSocket 연결 ──────────────────────────────
+        const WS_URL = `ws://${location.hostname}:${location.port || 8000}/ws`;
+        let ws = null;
+        let reconnectTimer = null;
+
+        // ── 차트 데이터 ─────────────────────────────────
+        const CHART_POINTS = 300; // 30초 × 10Hz
+        const chartData = {
+            speed: new Array(CHART_POINTS).fill(0),
+            rpm: new Array(CHART_POINTS).fill(0),
+            soc: new Array(CHART_POINTS).fill(0),
+        };
+
+        // ── DOM 요소 캐시 ───────────────────────────────
+        const $ = (id) => document.getElementById(id);
+        const els = {
+            statusDot: $('statusDot'),
+            statusText: $('statusText'),
+            tickCounter: $('tickCounter'),
+            vSpeed: $('vSpeed'),
+            vSpeedBar: $('vSpeedBar'),
+            vOdometer: $('vOdometer'),
+            vThrottle: $('vThrottle'),
+            vRpm: $('vRpm'),
+            vRpmBar: $('vRpmBar'),
+            vEngTemp: $('vEngTemp'),
+            vEngTempBar: $('vEngTempBar'),
+            vSoc: $('vSoc'),
+            vSocBar: $('vSocBar'),
+            vBatVolt: $('vBatVolt'),
+            vBatTemp: $('vBatTemp'),
+            vBrake: $('vBrake'),
+            vBrakeBar: $('vBrakeBar'),
+            absIndicator: $('absIndicator'),
+            steeringWheel: $('steeringWheel'),
+            vSteering: $('vSteering'),
+            gearDisplay: $('gearDisplay'),
+            logContainer: $('logContainer'),
+            chartCanvas: $('chartCanvas'),
+        };
+
+        const logLines = [];
+        const MAX_LOG_LINES = 50;
+
+        // ── WebSocket 핸들러 ────────────────────────────
+        function connect() {
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                els.statusDot.classList.remove('disconnected');
+                els.statusText.textContent = 'Connected';
+                console.log('[WS] Connected');
+            };
+
+            ws.onclose = () => {
+                els.statusDot.classList.add('disconnected');
+                els.statusText.textContent = 'Disconnected';
+                reconnectTimer = setTimeout(connect, 2000);
+            };
+
+            ws.onerror = () => {
+                ws.close();
+            };
+
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'can_data') {
+                    updateDashboard(msg.data);
+                }
+            };
+        }
+
+        // ── 대시보드 업데이트 ───────────────────────────
+        function updateDashboard(d) {
+            // 속도
+            els.vSpeed.textContent = d.vehicle_speed.toFixed(1);
+            els.vSpeedBar.style.width = (d.vehicle_speed / 260 * 100) + '%';
+            els.vOdometer.textContent = d.odometer.toFixed(1) + ' km';
+            els.vThrottle.textContent = d.throttle_position.toFixed(1) + '%';
+
+            // RPM
+            els.vRpm.textContent = Math.round(d.engine_rpm);
+            els.vRpmBar.style.width = (d.engine_rpm / 8000 * 100) + '%';
+
+            // RPM 색상: 고 RPM일 때 빨간색
+            if (d.engine_rpm > 6000) {
+                els.vRpm.style.color = 'var(--accent-red)';
+            } else {
+                els.vRpm.style.color = 'var(--accent-orange)';
+            }
+
+            // 엔진 온도
+            els.vEngTemp.textContent = d.engine_temp.toFixed(1);
+            els.vEngTempBar.style.width = ((d.engine_temp + 40) / 190 * 100) + '%';
+
+            // 온도 경고
+            if (d.engine_temp > 110) {
+                els.vEngTemp.style.color = 'var(--accent-red)';
+            } else if (d.engine_temp > 95) {
+                els.vEngTemp.style.color = 'var(--accent-yellow)';
+            } else {
+                els.vEngTemp.style.color = 'var(--accent-yellow)';
+            }
+
+            // 배터리
+            els.vSoc.innerHTML = d.battery_soc.toFixed(1) + '<span style="font-size:16px;">%</span>';
+            els.vSocBar.style.width = d.battery_soc + '%';
+            els.vBatVolt.innerHTML = d.battery_voltage.toFixed(1) + '<span style="font-size:16px;">V</span>';
+            els.vBatTemp.innerHTML = d.battery_temp.toFixed(1) + '<span style="font-size:16px;">°C</span>';
+
+            // SOC 색상
+            if (d.battery_soc < 20) {
+                els.vSoc.style.color = 'var(--accent-red)';
+                els.vSocBar.style.background = 'var(--accent-red)';
+            } else {
+                els.vSoc.style.color = 'var(--accent-green)';
+                els.vSocBar.style.background = 'var(--accent-green)';
+            }
+
+            // 브레이크
+            els.vBrake.textContent = d.brake_pressure.toFixed(1);
+            els.vBrakeBar.style.width = (d.brake_pressure / 200 * 100) + '%';
+
+            // ABS
+            if (d.abs_active) {
+                els.absIndicator.textContent = 'ABS ON';
+                els.absIndicator.className = 'abs-indicator abs-on';
+            } else {
+                els.absIndicator.textContent = 'ABS OFF';
+                els.absIndicator.className = 'abs-indicator abs-off';
+            }
+
+            // 조향
+            els.steeringWheel.style.transform = `rotate(${d.steering_angle}deg)`;
+            els.vSteering.textContent = d.steering_angle.toFixed(1) + '°';
+
+            // 기어
+            const gearSlots = els.gearDisplay.querySelectorAll('.gear-slot');
+            gearSlots.forEach(slot => {
+                slot.classList.toggle('active', parseInt(slot.dataset.gear) === d.gear_position);
+            });
+
+            // Phase 배너
+            document.querySelectorAll('.phase-item').forEach(item => {
+                item.classList.toggle('active', item.dataset.phase === d._phase);
+            });
+
+            // 타이머
+            els.tickCounter.textContent = `T+${d._timestamp.toFixed(1)}s`;
+
+            // 차트 데이터 추가
+            chartData.speed.push(d.vehicle_speed);
+            chartData.speed.shift();
+            chartData.rpm.push(d.engine_rpm / 10); // 스케일 맞추기
+            chartData.rpm.shift();
+            chartData.soc.push(d.battery_soc);
+            chartData.soc.shift();
+
+            // CAN 로그 추가 (5번에 1번)
+            if (Math.random() < 0.2) {
+                addLogLine(d);
+            }
+        }
+
+        // ── CAN 로그 ────────────────────────────────────
+        function addLogLine(d) {
+            const time = d._timestamp.toFixed(1).padStart(7);
+            const msgs = [
+                { id: '0x100', data: `RPM=${Math.round(d.engine_rpm)} TEMP=${d.engine_temp.toFixed(1)}` },
+                { id: '0x200', data: `SPD=${d.vehicle_speed.toFixed(1)} ODO=${d.odometer.toFixed(0)}` },
+                { id: '0x300', data: `SOC=${d.battery_soc.toFixed(1)} V=${d.battery_voltage.toFixed(1)}` },
+            ];
+            const msg = msgs[Math.floor(Math.random() * msgs.length)];
+
+            const line = document.createElement('div');
+            line.className = 'log-line';
+            line.innerHTML = `<span class="log-time">${time}s</span><span class="log-id">${msg.id}</span><span class="log-data">${msg.data}</span>`;
+
+            els.logContainer.appendChild(line);
+
+            // 최대 줄 수 제한
+            while (els.logContainer.childNodes.length > MAX_LOG_LINES) {
+                els.logContainer.removeChild(els.logContainer.firstChild);
+            }
+
+            els.logContainer.scrollTop = els.logContainer.scrollHeight;
+        }
+
+        // ── 차트 렌더링 (Canvas) ────────────────────────
+        let chartCtx = null;
+        let chartAnimFrame = null;
+
+        function initChart() {
+            const canvas = els.chartCanvas;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            chartCtx = canvas.getContext('2d');
+            chartCtx.scale(dpr, dpr);
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+        }
+
+        function drawChart() {
+            if (!chartCtx) return;
+
+            const w = els.chartCanvas.parentElement.clientWidth;
+            const h = els.chartCanvas.parentElement.clientHeight;
+            const ctx = chartCtx;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 그리드 라인
+            ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+            ctx.lineWidth = 1;
+            for (let y = 0; y <= h; y += h / 4) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            // 데이터 그리기
+            const datasets = [
+                { data: chartData.speed, color: '#3b82f6', max: 260 },
+                { data: chartData.rpm, color: '#f97316', max: 800 },
+                { data: chartData.soc, color: '#10b981', max: 100 },
+            ];
+
+            datasets.forEach(({ data, color, max }) => {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.5;
+
+                for (let i = 0; i < data.length; i++) {
+                    const x = (i / data.length) * w;
+                    const y = h - (data[i] / max) * h;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                // 영역 채우기
+                ctx.lineTo(w, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                ctx.fillStyle = color.replace(')', ', 0.05)').replace('rgb', 'rgba');
+                ctx.fill();
+            });
+
+            chartAnimFrame = requestAnimationFrame(drawChart);
+        }
+
+        // ── 리셋 버튼 ──────────────────────────────────
+        $('btnReset').addEventListener('click', () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ action: 'reset' }));
+                // 차트 데이터 초기화
+                chartData.speed.fill(0);
+                chartData.rpm.fill(0);
+                chartData.soc.fill(0);
+                els.logContainer.innerHTML = '';
+            }
+        });
+
+        // ── 초기화 ─────────────────────────────────────
+        window.addEventListener('load', () => {
+            initChart();
+            drawChart();
+            connect();
+        });
+
+        window.addEventListener('resize', () => {
+            initChart();
+        });
+    </script>
+</body>
+</html>
